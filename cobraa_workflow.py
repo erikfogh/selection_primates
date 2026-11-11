@@ -11,7 +11,7 @@ gwf = Workflow()
 # Multihetsep requires called sites, so I also filter for heterozygous sites as that is all it needs.
 starting_dir = "/home/eriks/primatediversity/data/gVCFs_recalling_10_12_2024/"
 metadata_dir = "/home/eriks/primatediversity/data/gVCFs_recalling_10_12_2024_metadata/"
-table_desc = "~/primatediversity/data/gVCFs_recalling_10_12_2024_metadata/plots/SupTable_Sample_Stats_wGT_QC.tsv"
+table_desc = "~/primatediversity/data/gVCFs_recalling_10_12_2024_metadata/plots/SupTable_Sample_Stats_wGT_QC_MQ.tsv"
 
 size_cutoff = 1000000 # 1Mb
 chr_cut_hetsep = 5
@@ -144,7 +144,7 @@ metadata_20x_filt = metadata_table.loc[(metadata_table.finalQC != "fail")
                              ]
 
 skipped_cases = []
-for g in metadata_20x_filt.genus.unique()[:25]:
+for g in metadata_20x_filt.genus.unique()[35:]:
     # Identify IDs
     species_metadata = metadata_20x_filt.loc[metadata_20x_filt.genus == g]
     #species_metadata = species_metadata.loc[species_metadata.cov_chrX >= 5]
@@ -199,7 +199,7 @@ for g in metadata_20x_filt.genus.unique()[:25]:
                     passing_chroms.append(c)
                     multihetsep_args.append(ind_dir)
                 else:
-                    skipped_cases.append(gvcf_folder)
+                    skipped_cases.append(gvcfs_names.format(gvcf_folder, gvcf_folder, b, mploidy))
                     # print(gvcfs_names.format(gvcf_folder, gvcf_folder, b, mploidy), "does not exist")
                     continue
             multihetsep_o = gwf.map(generate_multihetsep, multihetsep_args, name=get_ID_vcf)
