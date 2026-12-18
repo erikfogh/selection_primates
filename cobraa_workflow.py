@@ -11,6 +11,7 @@ gwf = Workflow()
 # Multihetsep requires called sites, so I also filter for heterozygous sites as that is all it needs.
 starting_dir = "/home/eriks/primatediversity/data/gVCFs_recalling_10_12_2024/"
 metadata_dir = "/home/eriks/primatediversity/data/gVCFs_recalling_10_12_2024_metadata/"
+chrom_stats = "data/species_chromosomes_used.txt"
 table_desc = "~/primatediversity/data/gVCFs_recalling_10_12_2024_metadata/plots/SupTable_Sample_Stats_wGT_QC_MQ.tsv"
 
 size_cutoff = 1000000 # 1Mb
@@ -143,9 +144,10 @@ metadata_20x_filt = metadata_table.loc[(metadata_table.finalQC != "fail")
                               & (metadata_table.remove_manual != True)
                               & (~metadata_table.ID.str.startswith("SAMEA11633"))
                              ]
+chrom_stats_df = pd.read_csv(chrom_stats, sep="\t")
 
 skipped_cases = []
-for g in metadata_20x_filt.genus.unique()[5:15]:
+for g in metadata_20x_filt.genus.unique()[:]:
     # Identify IDs
     species_metadata = metadata_20x_filt.loc[metadata_20x_filt.genus == g]
     #species_metadata = species_metadata.loc[species_metadata.cov_chrX >= 5]
@@ -168,26 +170,21 @@ for g in metadata_20x_filt.genus.unique()[5:15]:
             continue # Skip if there is only a single male
         picked_inds = sorted_input.loc[sorted_input.species_genotyping == gvcf_folder].ID.iloc[:1]
         # Choose all paths based on the regions file.
-        batch_name = "{}/filteredVCF/all_samples/bcf_step1/{}_all_chr.sorted.bcf"
-        gvcfs_names = starting_dir+batch_name
+        gvcfs_names = starting_dir+"{}/filteredVCF/all_samples/bcf_step1/{}_all_chr.sorted.bcf"
         mask_names = starting_dir+"{}/filteredVCF/all_samples/pos_bed_cov_based/{}_all_chr.bed"
         # Workflow selecting all autosomal chromosomes above 1Mb in size.
-        aut_l = region_metadata.loc[(region_metadata.FEMALE_PLOIDY == 2) &
-                                    (region_metadata.MALE_PLOIDY == 2) &
-                                     (region_metadata.END >= size_cutoff)][:chr_cut_hetsep]
-        x_l = region_metadata.loc[(region_metadata.FEMALE_PLOIDY == 2) &
-                                  (region_metadata.MALE_PLOIDY == 1) &
-                                     (region_metadata.END >= size_cutoff)][:chr_cut_hetsep]
+        aut_l = chrom_stats_df.loc[(chrom_stats_df.species == gvcf_folder) &
+                                   (chrom_stats_df.chr_type == "aut")][:chr_cut_hetsep]
+        x_l = chrom_stats_df.loc[(chrom_stats_df.species == gvcf_folder) &
+                                   (chrom_stats_df.chr_type == "chrX")][:chr_cut_hetsep]
         aut_and_x = pd.concat([aut_l, x_l])
         # print(aut_and_x)
         for ind in picked_inds:
             if os.path.exists(cobraa_dir+"/"+ind+"/aut_PSMC_D50_ts4_te34_final_parameters.txt"):
                 continue
             multihetsep_args, passing_chroms = [], []
-            for c in aut_and_x.CONTIG_ID.unique():
+            for c in aut_and_x.chrom.unique():
             # Batches are either aut/Y-linked or X-linked.
-                mploidy = aut_and_x.loc[aut_and_x.CONTIG_ID == c].MALE_PLOIDY.iloc[0]
-                b = aut_and_x.loc[aut_and_x.CONTIG_ID == c].BATCH.iloc[0]
                 if os.path.exists(gvcfs_names.format(gvcf_folder, gvcf_folder)) and os.path.exists(mask_names.format(gvcf_folder, gvcf_folder)):
                     os.makedirs(hetsep_dir+"/"+ind, exist_ok=True)
                     ind_dir = {}
@@ -207,14 +204,14 @@ for g in metadata_20x_filt.genus.unique()[5:15]:
             os.makedirs(cobraa_dir+"/"+ind, exist_ok=True)
             # Aut run
             c_list = []
-            for c in aut_l.loc[aut_l.CONTIG_ID.isin(passing_chroms)].CONTIG_ID.unique()[:chr_cut_grid]:
+            for c in aut_l.loc[aut_l.chrom.isin(passing_chroms)].chrom.unique()[:chr_cut_grid]:
                 c_list.append("{}/{}/{}.txt".format(hetsep_dir, ind, c))
                 # hetsep_l.append({"multihetsep_l": ["steps/multihetsep/{}/{}.txt".format(i, c)],
                 # "chrom": c})
             hetsep_l.append({"multihetsep_l": c_list, "chrom": "aut_PSMC",
                              "mem": 24})
             x_list = []
-            for c in x_l.loc[x_l.CONTIG_ID.isin(passing_chroms)].CONTIG_ID.unique()[:chr_cut_grid]:
+            for c in x_l.loc[x_l.chrom.isin(passing_chroms)].chrom.unique()[:chr_cut_grid]:
                 x_list.append("{}/{}/{}.txt".format(hetsep_dir, ind, c))
             if len(c_list) == 0:
                 continue
